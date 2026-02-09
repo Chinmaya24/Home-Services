@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Customer Dashboard{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2>Welcome, {{ current_user.username }}</h2>
+  <a href="/book_service" class="btn btn-success">Book New Service</a>
+</div>
+
+<!-- Profile Completion Card -->
+<div class="card bg-light border-0 mb-4">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h6 class="mb-0">Profile Completion</h6>
+      <span class="badge bg-info">{{ profile_completion }}%</span>
+    </div>
+    <div class="progress">
+      <div class="progress-bar bg-success" role="progressbar" style="width: {{ profile_completion }}%;" 
+           aria-valuenow="{{ profile_completion }}" aria-valuemin="0" aria-valuemax="100"></div>
+    </div>
+    <small class="text-muted mt-2 d-block mb-3">Complete your profile to unlock all features</small>
+    {% if profile_completion < 100 %}
+    <a href="{{ url_for('edit_profile') }}" class="btn btn-sm btn-primary">
+      <i class="bi bi-pencil me-1"></i>Complete Profile
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<h4 class="mb-3">Your Bookings</h4>
+
+{% if bookings %}
+<div class="row">
+  {% for b in bookings %}
+  <div class="col-md-6 mb-3">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">{{ b.service.name }}</h5>
+        <p class="card-text mb-1"><strong>Provider:</strong> {{ b.provider.username }}</p>
+        <p class="card-text mb-1"><strong>Status:</strong>
+          {% if b.status == 'Pending' %}
+            <span class="badge bg-warning text-dark">{{ b.status }}</span>
+          {% elif b.status == 'Accepted' %}
+            <span class="badge bg-info text-dark">{{ b.status }}</span>
+          {% elif b.status == 'Completed' %}
+            <span class="badge bg-success">{{ b.status }}</span>
+          {% endif %}
+        </p>
+        <p class="card-text"><small class="text-muted">Booked At: {{ b.timestamp.strftime('%d %b %Y %H:%M') }}</small></p>
+        
+        <div class="mt-2">
+          <a href="{{ url_for('provider_profile', provider_id=b.provider_id) }}"
+             class="btn btn-sm btn-outline-primary">
+             View Provider
+          </a>
+          
+          {% if b.status == 'Completed' and not b.review %}
+          <form method="POST" action="{{ url_for('rate_provider', booking_id=b.id) }}" class="mt-2">
+            <select name="rating" class="form-select mb-2" required>
+              <option value="">Rate this service...</option>
+              <option value="5">⭐⭐⭐⭐⭐</option>
+              <option value="4">⭐⭐⭐⭐</option>
+              <option value="3">⭐⭐⭐</option>
+              <option value="2">⭐⭐</option>
+              <option value="1">⭐</option>
+            </select>
+
+            <textarea name="comment"
+                      class="form-control mb-2"
+                      placeholder="Write your experience..."
+                      required></textarea>
+
+            <button type="submit" class="btn btn-success btn-sm">
+              Submit Rating
+            </button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p class="text-muted">No bookings yet. Click "Book New Service" to get started!</p>
+{% endif %}
+
+<a href="/logout" class="btn btn-danger mt-3">Logout</a>
+
+{% endblock %}

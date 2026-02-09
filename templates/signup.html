@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Sign Up - HomeServe{% endblock %}
+{% block content %}
+<div class="row justify-content-center" style="min-height: 100vh; display: flex; align-items: center;">
+  <div class="col-md-5">
+    <div class="card border-0 shadow-lg">
+      <div class="card-body p-5">
+        <div class="text-center mb-4">
+          <i class="bi bi-person-plus" style="font-size: 2.5rem; color: #4f46e5;"></i>
+          <h2 class="mt-3 fw-bold">Join HomeServe</h2>
+          <p class="text-muted">Create a new account</p>
+        </div>
+        
+        <form method="POST" id="signupForm" autocomplete="off">
+          <div class="mb-3">
+            <label for="username" class="form-label fw-500">Username</label>
+            <input type="text" id="username" name="username" class="form-control" placeholder="Choose a username" minlength="3" autocomplete="off" required>
+            <small class="text-muted">At least 3 characters</small>
+          </div>
+          
+          <div class="mb-3">
+            <label for="email" class="form-label fw-500">Email Address</label>
+            <input type="email" id="email" name="email" class="form-control" placeholder="Enter your email" autocomplete="off" required>
+            <small class="text-muted">We'll verify your email</small>
+          </div>
+          
+          <div class="mb-3">
+            <label for="password" class="form-label fw-500">Password</label>
+            <input type="password" id="password" name="password" class="form-control" placeholder="Enter a strong password" minlength="6" autocomplete="off" required>
+            <small class="text-muted">At least 6 characters</small>
+          </div>
+          
+          <div class="mb-3">
+            <label for="confirm_password" class="form-label fw-500">Confirm Password</label>
+            <input type="password" id="confirm_password" name="confirm_password" class="form-control" placeholder="Confirm your password" minlength="6" autocomplete="off" required>
+          </div>
+          
+          <div class="mb-3">
+            <label for="role" class="form-label fw-500">I am a</label>
+            <select id="role" name="role" class="form-select" required>
+              <option value="">-- Select your role --</option>
+              <option value="customer">Customer (Looking for services)</option>
+              <option value="provider">Service Provider</option>
+            </select>
+          </div>
+          
+          <button type="submit" class="btn btn-success w-100 fw-600 py-2">
+            <i class="bi bi-person-check me-2"></i>Create Account
+          </button>
+        </form>
+        
+        <hr class="my-4">
+        
+        <p class="text-center text-muted mb-0">
+          Already have an account? 
+          <a href="{{ url_for('login') }}" class="fw-600 text-decoration-none" style="color: #4f46e5;">Login Here</a>
+        </p>
+      </div>
+    </div>
+    
+    <div class="row mt-4">
+      <div class="col-6">
+        <div class="card text-center p-3 border-0 bg-light">
+          <i class="bi bi-briefcase" style="font-size: 2rem; color: #10b981;"></i>
+          <h6 class="mt-2 fw-bold">For Providers</h6>
+          <small class="text-muted">Grow your business</small>
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="card text-center p-3 border-0 bg-light">
+          <i class="bi bi-search" style="font-size: 2rem; color: #f59e0b;"></i>
+          <h6 class="mt-2 fw-bold">For Customers</h6>
+          <small class="text-muted">Find trusted services</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

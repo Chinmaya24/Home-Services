@@ -1,0 +1,771 @@
+{% extends "base.html" %}
+
+{% block title %}Customer Analytics Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-5">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h1 class="display-4">Analytics Dashboard</h1>
+            <p class="text-muted">Customer segmentation, retention analysis & insights</p>
+        </div>
+    </div>
+
+    <!-- Key Metrics Row -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-gradient-primary text-white shadow">
+                <div class="card-body">
+                    <h6 class="card-title mb-0">Total Customers</h6>
+                    <h3 class="mb-0" id="total-customers">-</h3>
+                    <small class="text-white-50">Active rate: <span id="active-rate">-</span>%</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-gradient-success text-white shadow">
+                <div class="card-body">
+                    <h6 class="card-title mb-0">Total CLV</h6>
+                    <h3 class="mb-0" id="total-clv">-</h3>
+                    <small class="text-white-50">Avg: <span id="avg-clv">-</span></small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-gradient-warning text-white shadow">
+                <div class="card-body">
+                    <h6 class="card-title mb-0">Churn Rate</h6>
+                    <h3 class="mb-0" id="churn-rate">-</h3>
+                    <small class="text-white-50">At-risk customers</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-gradient-danger text-white shadow">
+                <div class="card-body">
+                    <h6 class="card-title mb-0">VIP Customers</h6>
+                    <h3 class="mb-0" id="vip-customers">-</h3>
+                    <small class="text-white-50">Top tier customers</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs Navigation -->
+    <ul class="nav nav-tabs mb-4" id="analyticsTab" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="segmentation-tab" data-bs-toggle="tab" data-bs-target="#segmentation" type="button">
+                Segmentation
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="retention-tab" data-bs-toggle="tab" data-bs-target="#retention" type="button">
+                Retention & Churn
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="clv-tab" data-bs-toggle="tab" data-bs-target="#clv" type="button">
+                Customer Value
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="engagement-tab" data-bs-toggle="tab" data-bs-target="#engagement" type="button">
+                Engagement
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="recommendations-tab" data-bs-toggle="tab" data-bs-target="#recommendations" type="button">
+                Actions
+            </button>
+        </li>
+    </ul>
+
+    <!-- Tab Content -->
+    <div class="tab-content" id="analyticsTabContent">
+
+        <!-- Segmentation Tab -->
+        <div class="tab-pane fade show active" id="segmentation" role="tabpanel">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card shadow mb-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">Customer Segments</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="segmentChart" style="max-height: 300px;"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card shadow mb-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">Segment Details</h5>
+                        </div>
+                        <div class="card-body">
+                            <div id="segment-details"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Segments Breakdown -->
+            <div class="card shadow">
+                <div class="card-header">
+                    <h5 class="mb-0">Detailed Segment Data</h5>
+                </div>
+                <div class="card-body">
+                    <div id="segments-breakdown"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Retention Tab -->
+        <div class="tab-pane fade" id="retention" role="tabpanel">
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="card shadow mb-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">Churn Risk Customers</h5>
+                            <small class="text-muted">Customers with no bookings for 60+ days</small>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover" id="churn-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Username</th>
+                                            <th>Email</th>
+                                            <th>Total Bookings</th>
+                                            <th>Days Since Last</th>
+                                            <th>Lifetime Value</th>
+                                            <th>Avg Rating</th>
+                                            <th>Risk Level</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="churn-table-body">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="card shadow">
+                        <div class="card-header">
+                            <h5 class="mb-0">Retention Cohort Analysis</h5>
+                            <small class="text-muted">Weekly retention rates by cohort</small>
+                        </div>
+                        <div class="card-body">
+                            <div id="cohort-analysis"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CLV Tab -->
+        <div class="tab-pane fade" id="clv" role="tabpanel">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card shadow mb-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">CLV Distribution</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="clvDistributionChart" style="max-height: 300px;"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card shadow mb-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">CLV Statistics</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-6">
+                                    <p class="mb-2"><strong>High Value</strong></p>
+                                    <h4 id="clv-high">-</h4>
+                                </div>
+                                <div class="col-6">
+                                    <p class="mb-2"><strong>Medium Value</strong></p>
+                                    <h4 id="clv-medium">-</h4>
+                                </div>
+                            </div>
+                            <div class="row mt-3">
+                                <div class="col-6">
+                                    <p class="mb-2"><strong>Low Value</strong></p>
+                                    <h4 id="clv-low">-</h4>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Top Customers -->
+            <div class="card shadow">
+                <div class="card-header">
+                    <h5 class="mb-0">Top 20 Customers by Value</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Rank</th>
+                                    <th>Username</th>
+                                    <th>Total Value</th>
+                                    <th>Bookings</th>
+                                    <th>Avg Value/Booking</th>
+                                    <th>Favorite Categories</th>
+                                </tr>
+                            </thead>
+                            <tbody id="top-customers-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Engagement Tab -->
+        <div class="tab-pane fade" id="engagement" role="tabpanel">
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="card shadow">
+                        <div class="card-header">
+                            <h5 class="mb-0">Engagement Levels</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="engagementChart" style="max-height: 250px;"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-8">
+                    <div class="card shadow">
+                        <div class="card-header">
+                            <h5 class="mb-0">Avg Engagement Score: <span id="avg-engagement">-</span>/100</h5>
+                        </div>
+                        <div class="card-body">
+                            <div id="engagement-distribution"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- High Engagement Customers -->
+            <div class="card shadow mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Top Engaged Customers</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Username</th>
+                                    <th>Engagement Score</th>
+                                    <th>Level</th>
+                                    <th>Bookings (30d)</th>
+                                    <th>Reviews</th>
+                                    <th>Favorites</th>
+                                </tr>
+                            </thead>
+                            <tbody id="high-engagement-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recommendations Tab -->
+        <div class="tab-pane fade" id="recommendations" role="tabpanel">
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card bg-danger text-white">
+                        <div class="card-body">
+                            <h5 class="card-title">Critical</h5>
+                            <h3 id="rec-critical">-</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-warning text-dark">
+                        <div class="card-body">
+                            <h5 class="card-title">High Priority</h5>
+                            <h3 id="rec-high">-</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-info text-white">
+                        <div class="card-body">
+                            <h5 class="card-title">Medium</h5>
+                            <h3 id="rec-medium">-</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-secondary text-white">
+                        <div class="card-body">
+                            <h5 class="card-title">Low</h5>
+                            <h3 id="rec-low">-</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow">
+                <div class="card-header">
+                    <h5 class="mb-0">Action Items by Priority</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="nav nav-tabs" id="recTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="rec-critical-tab" data-bs-toggle="tab" data-bs-target="#rec-critical-content" type="button">
+                                Critical <span class="badge bg-danger ms-2" id="critical-badge">0</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="rec-high-tab" data-bs-toggle="tab" data-bs-target="#rec-high-content" type="button">
+                                High <span class="badge bg-warning ms-2" id="high-badge">0</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="rec-medium-tab" data-bs-toggle="tab" data-bs-target="#rec-medium-content" type="button">
+                                Medium <span class="badge bg-info ms-2" id="medium-badge">0</span>
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content mt-3">
+                        <div class="tab-pane fade show active" id="rec-critical-content" role="tabpanel">
+                            <div id="rec-critical-list"></div>
+                        </div>
+                        <div class="tab-pane fade" id="rec-high-content" role="tabpanel">
+                            <div id="rec-high-list"></div>
+                        </div>
+                        <div class="tab-pane fade" id="rec-medium-content" role="tabpanel">
+                            <div id="rec-medium-list"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Export Section -->
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <div class="card shadow">
+                <div class="card-header">
+                    <h5 class="mb-0">Export Options</h5>
+                </div>
+                <div class="card-body">
+                    <button class="btn btn-primary" onclick="exportData('segments')">
+                        <i class="bi bi-download"></i> Export Segments as CSV
+                    </button>
+                    <button class="btn btn-success" onclick="exportData('clv')">
+                        <i class="bi bi-download"></i> Export CLV as CSV
+                    </button>
+                    <button class="btn btn-warning" onclick="exportData('churn_risk')">
+                        <i class="bi bi-download"></i> Export Churn Risk as CSV
+                    </button>
+                    <button class="btn btn-info" onclick="downloadFullReport()">
+                        <i class="bi bi-file-pdf"></i> Full Report (JSON)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+<script>
+const API_BASE = '/api/analytics';
+
+// Initialize dashboard
+document.addEventListener('DOMContentLoaded', function() {
+    loadDashboard();
+});
+
+async function loadDashboard() {
+    try {
+        // Load main dashboard data
+        const dashboardRes = await fetch(`${API_BASE}/dashboard`);
+        const dashboard = await dashboardRes.json();
+
+        // Update key metrics
+        document.getElementById('total-customers').textContent = dashboard.overview.total_customers;
+        document.getElementById('active-rate').textContent = dashboard.overview.active_rate;
+        document.getElementById('total-clv').textContent = '$' + dashboard.overview.total_clv.toLocaleString('en-US', { maximumFractionDigits: 2 });
+        document.getElementById('avg-clv').textContent = '$' + dashboard.overview.avg_clv.toFixed(2);
+        document.getElementById('churn-rate').textContent = dashboard.overview.churn_rate + '%';
+        document.getElementById('vip-customers').textContent = dashboard.segments.vip_customers;
+
+        // Load segments
+        await loadSegmentation(dashboard);
+
+        // Load retention & churn
+        await loadRetention();
+
+        // Load CLV
+        await loadCLV();
+
+        // Load engagement
+        await loadEngagement();
+
+        // Load recommendations
+        await loadRecommendations();
+
+    } catch (error) {
+        console.error('Error loading dashboard:', error);
+        alert('Error loading analytics data');
+    }
+}
+
+async function loadSegmentation(dashboard) {
+    try {
+        const segRes = await fetch(`${API_BASE}/segments`);
+        const segData = await segRes.json();
+
+        // Segment chart
+        const ctx = document.getElementById('segmentChart').getContext('2d');
+        const labels = Object.keys(dashboard.segments.distribution);
+        const data = Object.values(dashboard.segments.distribution);
+        const colors = ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40'];
+
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: data,
+                    backgroundColor: colors
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+
+        // Segment details
+        let detailsHtml = '';
+        for (const [segment, count] of Object.entries(dashboard.segments.distribution)) {
+            const percentage = ((count / dashboard.overview.total_customers) * 100).toFixed(1);
+            detailsHtml += `
+                <div class="mb-3 pb-3 border-bottom">
+                    <strong>${segment}</strong>
+                    <br/>
+                    <span class="badge bg-primary">${count} customers (${percentage}%)</span>
+                </div>
+            `;
+        }
+        document.getElementById('segment-details').innerHTML = detailsHtml;
+
+        // Detailed breakdown
+        let breakdownHtml = '';
+        for (const [segment, info] of Object.entries(segData.segments)) {
+            const customers = info.customers.slice(0, 5);
+            breakdownHtml += `
+                <div class="mb-4">
+                    <h6>${segment} (${info.count} customers)</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Username</th>
+                                    <th>Total Bookings</th>
+                                    <th>Avg Rating</th>
+                                    <th>Total Spent</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${customers.map(c => `
+                                    <tr>
+                                        <td>${c.username}</td>
+                                        <td>${c.completed_bookings}</td>
+                                        <td>${c.avg_rating}⭐</td>
+                                        <td>$${c.total_spent.toFixed(2)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+        document.getElementById('segments-breakdown').innerHTML = breakdownHtml;
+
+    } catch (error) {
+        console.error('Error loading segmentation:', error);
+    }
+}
+
+async function loadRetention() {
+    try {
+        const churnRes = await fetch(`${API_BASE}/churn-risk`);
+        const churnData = await churnRes.json();
+
+        // Populate churn table
+        const tableBody = document.getElementById('churn-table-body');
+        tableBody.innerHTML = churnData.customers.map(customer => `
+            <tr>
+                <td><strong>${customer.username}</strong></td>
+                <td>${customer.email}</td>
+                <td>${customer.total_bookings}</td>
+                <td>${customer.days_since_last_booking} days</td>
+                <td>$${customer.lifetime_value.toFixed(2)}</td>
+                <td>${customer.avg_rating}⭐</td>
+                <td>
+                    <span class="badge ${customer.days_since_last_booking > 120 ? 'bg-danger' : customer.days_since_last_booking > 90 ? 'bg-warning' : 'bg-info'}">
+                        ${customer.days_since_last_booking > 120 ? 'Critical' : customer.days_since_last_booking > 90 ? 'High' : 'Medium'}
+                    </span>
+                </td>
+            </tr>
+        `).join('');
+
+        // Load retention cohorts
+        const retentionRes = await fetch(`${API_BASE}/retention?days=90`);
+        const retentionData = await retentionRes.json();
+
+        let cohortHtml = '<div class="table-responsive"><table class="table table-sm">';
+        cohortHtml += '<thead><tr><th>Cohort</th><th>Size</th><th>Day 0</th><th>Day 7</th><th>Day 14</th><th>Day 21</th><th>Day 28</th></tr></thead><tbody>';
+
+        for (const [cohort, data] of Object.entries(retentionData.cohort_retention)) {
+            cohortHtml += `<tr>
+                <td><strong>${cohort}</strong></td>
+                <td>${data.cohort_size}</td>
+                <td>${data.retention.day_0.rate}%</td>
+                <td>${data.retention.day_7?.rate || '-'}%</td>
+                <td>${data.retention.day_14?.rate || '-'}%</td>
+                <td>${data.retention.day_21?.rate || '-'}%</td>
+                <td>${data.retention.day_28?.rate || '-'}%</td>
+            </tr>`;
+        }
+
+        cohortHtml += '</tbody></table></div>';
+        document.getElementById('cohort-analysis').innerHTML = cohortHtml;
+
+    } catch (error) {
+        console.error('Error loading retention:', error);
+    }
+}
+
+async function loadCLV() {
+    try {
+        const clvRes = await fetch(`${API_BASE}/clv`);
+        const clvData = await clvRes.json();
+
+        // Update CLV statistics
+        document.getElementById('clv-high').textContent = clvData.clv_distribution.high_value;
+        document.getElementById('clv-medium').textContent = clvData.clv_distribution.medium_value;
+        document.getElementById('clv-low').textContent = clvData.clv_distribution.low_value;
+
+        // CLV Distribution Chart
+        const ctx = document.getElementById('clvDistributionChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: ['High Value', 'Medium Value', 'Low Value'],
+                datasets: [{
+                    data: [
+                        clvData.clv_distribution.high_value,
+                        clvData.clv_distribution.medium_value,
+                        clvData.clv_distribution.low_value
+                    ],
+                    backgroundColor: ['#4CAF50', '#FF9800', '#F44336']
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+
+        // Top customers table
+        const tableBody = document.getElementById('top-customers-body');
+        tableBody.innerHTML = clvData.top_customers.map((customer, index) => `
+            <tr>
+                <td>${index + 1}</td>
+                <td><strong>${customer.username}</strong></td>
+                <td>$${customer.total_value.toFixed(2)}</td>
+                <td>${customer.completed_bookings}</td>
+                <td>$${customer.avg_booking_value.toFixed(2)}</td>
+                <td>${customer.favorite_categories.join(', ')}</td>
+            </tr>
+        `).join('');
+
+    } catch (error) {
+        console.error('Error loading CLV:', error);
+    }
+}
+
+async function loadEngagement() {
+    try {
+        const engRes = await fetch(`${API_BASE}/engagement`);
+        const engData = await engRes.json();
+
+        document.getElementById('avg-engagement').textContent = engData.avg_engagement_score;
+
+        // Engagement distribution chart
+        const ctx = document.getElementById('engagementChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['High (70-100)', 'Medium (40-69)', 'Low (0-39)'],
+                datasets: [{
+                    label: 'Customers',
+                    data: [
+                        engData.distribution.high,
+                        engData.distribution.medium,
+                        engData.distribution.low
+                    ],
+                    backgroundColor: ['#4CAF50', '#FF9800', '#F44336']
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+
+        // High engagement customers
+        const high = engData.customers.filter(c => c.overall_score >= 70).slice(0, 10);
+        const tableBody = document.getElementById('high-engagement-body');
+        tableBody.innerHTML = high.map(customer => `
+            <tr>
+                <td><strong>${customer.username}</strong></td>
+                <td><span class="badge bg-success">${customer.overall_score}/100</span></td>
+                <td>${customer.engagement_level}</td>
+                <td>${customer.components.booking_frequency / 10 || 0}</td>
+                <td>${customer.components.review_participation / 4 || 0}</td>
+                <td>${customer.components.favorites_usage / 5 || 0}</td>
+            </tr>
+        `).join('');
+
+    } catch (error) {
+        console.error('Error loading engagement:', error);
+    }
+}
+
+async function loadRecommendations() {
+    try {
+        const recRes = await fetch(`${API_BASE}/recommendations`);
+        const recData = await recRes.json();
+
+        // Update priority counts
+        document.getElementById('rec-critical').textContent = recData.critical_count;
+        document.getElementById('rec-high').textContent = recData.high_count;
+        document.getElementById('rec-medium').textContent = recData.by_priority.medium.length;
+        document.getElementById('rec-low').textContent = recData.by_priority.low.length;
+
+        // Update badges
+        document.getElementById('critical-badge').textContent = recData.critical_count;
+        document.getElementById('high-badge').textContent = recData.high_count;
+        document.getElementById('medium-badge').textContent = recData.by_priority.medium.length;
+
+        // Populate recommendation lists
+        const populateRecList = (priority) => {
+            const items = recData.by_priority[priority];
+            let html = '';
+            items.forEach(item => {
+                html += `
+                    <div class="alert alert-${priority === 'critical' ? 'danger' : priority === 'high' ? 'warning' : 'info'} mb-2">
+                        <strong>${item.username}</strong> (${item.segment})<br/>
+                        ${item.message}
+                    </div>
+                `;
+            });
+            return html;
+        };
+
+        document.getElementById('rec-critical-list').innerHTML = populateRecList('critical');
+        document.getElementById('rec-high-list').innerHTML = populateRecList('high');
+        document.getElementById('rec-medium-list').innerHTML = populateRecList('medium');
+
+    } catch (error) {
+        console.error('Error loading recommendations:', error);
+    }
+}
+
+function exportData(type) {
+    window.location.href = `${API_BASE}/export/csv?type=${type}`;
+}
+
+async function downloadFullReport() {
+    try {
+        const res = await fetch(`${API_BASE}/report`);
+        const data = await res.json();
+
+        const element = document.createElement('a');
+        element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(JSON.stringify(data, null, 2)));
+        element.setAttribute('download', `analytics_report_${new Date().toISOString().split('T')[0]}.json`);
+        element.style.display = 'none';
+        document.body.appendChild(element);
+        element.click();
+        document.body.removeChild(element);
+    } catch (error) {
+        console.error('Error downloading report:', error);
+        alert('Error downloading report');
+    }
+}
+</script>
+
+<style>
+.bg-gradient-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+.bg-gradient-success {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+.bg-gradient-warning {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+}
+.bg-gradient-danger {
+    background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+}
+
+.card {
+    border: none;
+    border-radius: 10px;
+}
+
+.table-responsive {
+    border-radius: 5px;
+}
+
+.nav-tabs .nav-link.active {
+    border-bottom: 3px solid #667eea;
+    color: #667eea;
+}
+</style>
+{% endblock %}

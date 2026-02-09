@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}HomeServe - Your Trusted Home Services Platform{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="row align-items-center mb-5" style="min-height: 500px; background: linear-gradient(135deg, rgba(79, 70, 229, 0.1) 0%, rgba(16, 185, 129, 0.05) 100%); border-radius: 15px; padding: 60px 30px;">
+  <div class="col-md-6">
+    <h1 class="display-4 fw-bold mb-3" style="color: #1f2937;">Home Services at Your Doorstep</h1>
+    <p class="lead mb-4 text-muted">Book trusted electricians, plumbers, cleaners, and other essential services. Quality guaranteed, professionals vetted.</p>
+    
+    {% if current_user.is_authenticated %}
+      <div class="d-flex gap-3 flex-wrap">
+        {% if current_user.role == 'customer' %}
+          <a href="{{ url_for('book_service') }}" class="btn btn-primary btn-lg"><i class="bi bi-calendar-check me-2"></i>Book Service</a>
+        {% else %}
+          <a href="{{ url_for('provider_dashboard') }}" class="btn btn-primary btn-lg"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
+        {% endif %}
+        <a href="{{ url_for('logout') }}" class="btn btn-outline-secondary btn-lg"><i class="bi bi-box-arrow-right me-2"></i>Logout</a>
+      </div>
+    {% else %}
+      <div class="d-flex gap-3 flex-wrap">
+        <a href="{{ url_for('signup') }}" class="btn btn-success btn-lg"><i class="bi bi-person-plus me-2"></i>Sign Up</a>
+        <a href="{{ url_for('login') }}" class="btn btn-primary btn-lg"><i class="bi bi-box-arrow-in-right me-2"></i>Login</a>
+      </div>
+    {% endif %}
+  </div>
+  <div class="col-md-6 text-center">
+    <img src="https://cdn-icons-png.flaticon.com/512/3039/3039437.png" alt="Home Services" class="img-fluid" style="max-width: 450px;">
+  </div>
+</div>
+
+<!-- Features Section -->
+<div class="my-5">
+  <h2 class="text-center mb-5 fw-bold">Why Choose HomeServe?</h2>
+  <div class="row g-4">
+    <div class="col-md-4">
+      <div class="card h-100 border-0 shadow-sm text-center p-4">
+        <i class="bi bi-shield-check" style="font-size: 3rem; color: #10b981; margin-bottom: 20px;"></i>
+        <h5 class="card-title fw-bold">Verified Professionals</h5>
+        <p class="card-text text-muted">All service providers are thoroughly vetted and rated by customers.</p>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100 border-0 shadow-sm text-center p-4">
+        <i class="bi bi-lightning-charge" style="font-size: 3rem; color: #f59e0b; margin-bottom: 20px;"></i>
+        <h5 class="card-title fw-bold">Quick & Easy</h5>
+        <p class="card-text text-muted">Book services in minutes. No lengthy processes, just instant connections.</p>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100 border-0 shadow-sm text-center p-4">
+        <i class="bi bi-star-fill" style="font-size: 3rem; color: #ef4444; margin-bottom: 20px;"></i>
+        <h5 class="card-title fw-bold">Quality Assured</h5>
+        <p class="card-text text-muted">Rate and review services. Only the best providers thrive on our platform.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- How It Works -->
+<div class="my-5 bg-light p-5 rounded-4">
+  <h2 class="text-center mb-5 fw-bold">How It Works</h2>
+  <div class="row g-4">
+    <div class="col-md-6">
+      <div class="card h-100 border-0 shadow-sm">
+        <div class="card-body p-4">
+          <div class="d-flex align-items-start gap-3 mb-3">
+            <span class="badge bg-primary rounded-circle p-3" style="font-size: 1.2rem;">1</span>
+            <div>
+              <h5 class="fw-bold">Create Account</h5>
+              <p class="text-muted mb-0">Sign up as a customer or service provider in seconds.</p>
+            </div>
+          </div>
+          <div class="d-flex align-items-start gap-3 mb-3">
+            <span class="badge bg-info rounded-circle p-3" style="font-size: 1.2rem;">2</span>
+            <div>
+              <h5 class="fw-bold">Browse Services</h5>
+              <p class="text-muted mb-0">Customers find services. Providers showcase their expertise.</p>
+            </div>
+          </div>
+          <div class="d-flex align-items-start gap-3">
+            <span class="badge bg-success rounded-circle p-3" style="font-size: 1.2rem;">3</span>
+            <div>
+              <h5 class="fw-bold">Connect & Complete</h5>
+              <p class="text-muted mb-0">Get matched with professionals and complete your project.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card h-100 border-0 shadow-sm">
+        <div class="card-body p-4">
+          <div class="d-flex align-items-start gap-3 mb-3">
+            <span class="badge bg-warning rounded-circle p-3" style="font-size: 1.2rem;">4</span>
+            <div>
+              <h5 class="fw-bold">Rate & Review</h5>
+              <p class="text-muted mb-0">Share your feedback to help other customers make informed choices.</p>
+            </div>
+          </div>
+          <div class="d-flex align-items-start gap-3 mb-3">
+            <span class="badge bg-danger rounded-circle p-3" style="font-size: 1.2rem;">5</span>
+            <div>
+              <h5 class="fw-bold">Build Reputation</h5>
+              <p class="text-muted mb-0">Providers grow their business with positive reviews and ratings.</p>
+            </div>
+          </div>
+          <div class="d-flex align-items-start gap-3">
+            <span class="badge bg-secondary rounded-circle p-3" style="font-size: 1.2rem;">6</span>
+            <div>
+              <h5 class="fw-bold">Earn Trust</h5>
+              <p class="text-muted mb-0">Community-driven platform built on trust and transparency.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CTA Section -->
+{% if not current_user.is_authenticated %}
+<div class="my-5 text-center p-5 bg-primary text-white rounded-4">
+  <h2 class="fw-bold mb-3">Ready to Get Started?</h2>
+  <p class="lead mb-4">Join thousands of satisfied customers and service providers on HomeServe.</p>
+  <div class="d-flex gap-3 justify-content-center flex-wrap">
+    <a href="{{ url_for('signup') }}" class="btn btn-light btn-lg fw-bold"><i class="bi bi-person-plus me-2"></i>Sign Up Now</a>
+    <a href="{{ url_for('login') }}" class="btn btn-outline-light btn-lg fw-bold"><i class="bi bi-box-arrow-in-right me-2"></i>Login</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
