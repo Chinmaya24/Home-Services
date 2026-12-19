@@ -12,16 +12,34 @@ analytics_bp = Blueprint('analytics', __name__, url_prefix='/api/analytics')
 
 
 def admin_required(f):
-    """Decorator to check if user is an admin"""
+    """Decorator to check if user is an admin or service provider."""
     from functools import wraps
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        # You can enhance this to check actual admin status
         if not current_user.is_authenticated:
             abort(401)
-        # For now, allow providers to see provider-specific analytics
+        if getattr(current_user, 'role', None) not in ('admin', 'provider'):
+            abort(403)
         return f(*args, **kwargs)
     return decorated_function
+
+
+def platform_admin_required(f):
+    """Decorator to restrict platform-wide endpoints strictly to admin users."""
+    from functools import wraps
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not current_user.is_authenticated:
+            abort(401)
+        if getattr(current_user, 'role', None) != 'admin':
+            abort(403)
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+def _scope_provider_id():
+    """Return None for admin (platform-wide) or current_user.id for provider."""
+    return None if getattr(current_user, 'role', None) == 'admin' else current_user.id
 
 
 # ===== Customer Segmentation Endpoints =====
@@ -31,7 +49,7 @@ def admin_required(f):
 @admin_required
 def get_customer_segment(user_id):
     """Get segmentation info for a specific customer"""
-    result = CustomerAnalytics.get_customer_segment(user_id)
+    result = CustomerAnalytics.get_customer_segment(user_id, provider_id=_scope_provider_id())
     if result is None:
         return jsonify({'error': 'Customer not found'}), 404
     return jsonify(result)
@@ -41,8 +59,8 @@ def get_customer_segment(user_id):
 @login_required
 @admin_required
 def get_all_segments():
-    """Get segmentation for all customers"""
-    result = CustomerAnalytics.segment_all_customers()
+    """Get segmentation for all scoped customers"""
+    result = CustomerAnalytics.segment_all_customers(provider_id=_scope_provider_id())
     return jsonify(result)
 
 
@@ -51,7 +69,7 @@ def get_all_segments():
 @admin_required
 def get_segments_summary():
     """Get summary statistics of all segments"""
-    data = CustomerAnalytics.segment_all_customers()
+    data = CustomerAnalytics.segment_all_customers(provider_id=_scope_provider_id())
     summary = data['summary']
     
     # Add segment distribution
@@ -74,7 +92,7 @@ def get_segments_summary():
 def get_retention():
     """Get retention metrics (cohort analysis)"""
     days = request.args.get('days', default=90, type=int)
-    result = CustomerAnalytics.get_retention_metrics(days)
+    result = CustomerAnalytics.get_retention_metrics(days, provider_id=_scope_provider_id())
     return jsonify(result)
 
 
@@ -84,7 +102,7 @@ def get_retention():
 def get_churn_risk():
     """Get customers at risk of churning"""
     threshold = request.args.get('threshold_days', default=60, type=int)
-    result = CustomerAnalytics.get_churn_risk_customers(threshold)
+    result = CustomerAnalytics.get_churn_risk_customers(threshold, provider_id=_scope_provider_id())
     return jsonify(result)
 
 
@@ -94,7 +112,7 @@ def get_churn_risk():
 def check_customer_churn_risk(user_id):
     """Check if specific customer is at churn risk"""
     threshold = request.args.get('threshold_days', default=60, type=int)
-    all_at_risk = CustomerAnalytics.get_churn_risk_customers(threshold)
+    all_at_risk = CustomerAnalytics.get_churn_risk_customers(threshold, provider_id=_scope_provider_id())
     
     customer = next((c for c in all_at_risk['customers'] if c['user_id'] == user_id), None)
     if customer is None:
@@ -118,7 +136,7 @@ def check_customer_churn_risk(user_id):
 @admin_required
 def get_clv_analysis():
     """Get customer lifetime value analysis"""
-    result = CustomerAnalytics.get_lifetime_value_analysis()
+    result = CustomerAnalytics.get_lifetime_value_analysis(provider_id=_scope_provider_id())
     return jsonify(result)
 
 
@@ -128,7 +146,7 @@ def get_clv_analysis():
 def get_top_customers():
     """Get top customers by lifetime value"""
     limit = request.args.get('limit', default=20, type=int)
-    result = CustomerAnalytics.get_lifetime_value_analysis()
+    result = CustomerAnalytics.get_lifetime_value_analysis(provider_id=_scope_provider_id())
     return jsonify({
         'top_customers': result['top_customers'][:limit],
         'total_value': result['total_clv'],
@@ -143,7 +161,7 @@ def get_top_customers():
 @admin_required
 def get_engagement_score(user_id):
     """Get engagement score for a customer"""
-    result = CustomerAnalytics.get_engagement_score(user_id)
+    result = CustomerAnalytics.get_engagement_score(user_id, provider_id=_scope_provider_id())
     if result is None:
         return jsonify({'error': 'Customer not found'}), 404
     return jsonify(result)
@@ -153,14 +171,13 @@ def get_engagement_score(user_id):
 @login_required
 @admin_required
 def get_all_engagement():
-    """Get engagement scores for all customers"""
-    from app import User
-    
-    customers = User.query.filter_by(role='customer').all()
+    """Get engagement scores for all scoped customers"""
+    provider_id = _scope_provider_id()
+    customers = CustomerAnalytics._scoped_customers(provider_id)
     engagement_data = []
     
     for customer in customers:
-        score = CustomerAnalytics.get_engagement_score(customer.id)
+        score = CustomerAnalytics.get_engagement_score(customer.id, provider_id=provider_id)
         if score:
             engagement_data.append(score)
     
@@ -188,7 +205,7 @@ def get_all_engagement():
 @admin_required
 def get_customer_recommendations(user_id):
     """Get retention recommendations for a customer"""
-    result = CustomerAnalytics.get_recommendations(user_id)
+    result = CustomerAnalytics.get_recommendations(user_id, provider_id=_scope_provider_id())
     if result is None:
         return jsonify({'error': 'Customer not found'}), 404
     return jsonify(result)
@@ -198,14 +215,13 @@ def get_customer_recommendations(user_id):
 @login_required
 @admin_required
 def get_all_recommendations():
-    """Get recommendations for all customers"""
-    from app import User
-    
-    customers = User.query.filter_by(role='customer').all()
+    """Get recommendations for all scoped customers"""
+    provider_id = _scope_provider_id()
+    customers = CustomerAnalytics._scoped_customers(provider_id)
     recommendations = []
     
     for customer in customers:
-        rec = CustomerAnalytics.get_recommendations(customer.id)
+        rec = CustomerAnalytics.get_recommendations(customer.id, provider_id=provider_id)
         if rec and rec['recommendations']:  # Only include if there are recommendations
             recommendations.append(rec)
     

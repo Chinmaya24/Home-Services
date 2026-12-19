@@ -1,10 +1,10 @@
-from flask import Flask, render_template, redirect, url_for, request, flash, abort, jsonify
+from flask import Flask, render_template, render_template_string, redirect, url_for, request, flash, abort, jsonify, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.middleware.proxy_fix import ProxyFix
 from datetime import datetime, timedelta
 import os
-from werkzeug.utils import secure_filename
 from math import radians, cos, sin, asin, sqrt
 from dotenv import load_dotenv
 from functools import wraps
@@ -13,33 +13,89 @@ import secrets
 
 # Import analytics module
 from analytics_routes import analytics_bp
+from storage import (
+    ALLOWED_EXTENSIONS,
+    PRIVATE_PREFIX,
+    allowed_file,
+    get_private_image_signed_url,
+    upload_image,
+)
 
 # Load environment variables
 load_dotenv()
 
+IS_PRODUCTION = (
+    os.getenv('FLASK_ENV', '').strip().lower() == 'production'
+    or os.getenv('RENDER', '').strip().lower() == 'true'
+)
+
 app = Flask(__name__)
-app.secret_key = os.getenv('SECRET_KEY', 'your_secret_key')
-app.config['GOOGLE_MAPS_API_KEY'] = os.getenv('GOOGLE_MAPS_API_KEY')
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
+secret_key = os.getenv('SECRET_KEY', '').strip()
+if not secret_key:
+    if IS_PRODUCTION:
+        raise RuntimeError("SECRET_KEY environment variable must be set in production.")
+    secret_key = secrets.token_hex(32)
+app.secret_key = secret_key
+
+app.config['GOOGLE_MAPS_API_KEY'] = os.getenv('GOOGLE_MAPS_API_KEY', '')
 UPLOAD_FOLDER = 'static/uploads/portfolio'
-ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16 MB max upload size
 
-# Create upload directories if they don't exist
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-os.makedirs('static/uploads/problems', exist_ok=True)
-os.makedirs('static/uploads/works', exist_ok=True)
+# Secure session & cookie settings
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = IS_PRODUCTION
+app.config['REMEMBER_COOKIE_HTTPONLY'] = True
+app.config['REMEMBER_COOKIE_SAMESITE'] = 'Lax'
+app.config['REMEMBER_COOKIE_SECURE'] = IS_PRODUCTION
+if IS_PRODUCTION:
+    app.config['PREFERRED_URL_SCHEME'] = 'https'
 
-# -------- Context Processor for Google Maps API --------
+# Create local upload directories for development fallback
+if not IS_PRODUCTION:
+    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+    os.makedirs('static/uploads/problems', exist_ok=True)
+    os.makedirs('static/uploads/works', exist_ok=True)
+
+# -------- Context Processors --------
 @app.context_processor
 def inject_google_maps_key():
-    """Make Google Maps API key available in all templates"""
+    """Make Google Maps API key and image URL resolver available in all templates."""
+    def resolve_image_url(stored_value, folder='portfolio'):
+        if not stored_value:
+            return ''
+        if stored_value.startswith('http://') or stored_value.startswith('https://'):
+            return stored_value
+        return url_for('static', filename=f'uploads/{folder}/{stored_value}')
+
     return {
-        'google_maps_api_key': app.config.get('GOOGLE_MAPS_API_KEY', '')
+        'google_maps_api_key': app.config.get('GOOGLE_MAPS_API_KEY', ''),
+        'resolve_image_url': resolve_image_url,
     }
 
 # ---------------- Database ----------------
-app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'postgresql://postgres:Chinu%40248@localhost:5432/home_services')
+database_url = os.getenv('DATABASE_URL', '').strip()
+if database_url.startswith('postgres://'):
+    database_url = database_url.replace('postgres://', 'postgresql://', 1)
+
+if not database_url:
+    if IS_PRODUCTION:
+        raise RuntimeError("DATABASE_URL environment variable must be set in production.")
+    os.makedirs(app.instance_path, exist_ok=True)
+    database_url = f"sqlite:///{os.path.join(app.instance_path, 'home_services_dev.db')}"
+
+app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+engine_options = {'pool_pre_ping': True, 'pool_recycle': 300}
+if database_url.startswith('postgresql://') and 'sslmode=' not in database_url:
+    if IS_PRODUCTION or 'supabase' in database_url:
+        engine_options['connect_args'] = {'sslmode': 'require'}
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = engine_options
+
 db = SQLAlchemy(app)
 
 # ---------------- Login Manager ----------------
@@ -56,7 +112,7 @@ class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(150), unique=True, nullable=False)
     email = db.Column(db.String(150), unique=True, nullable=True)
-    password = db.Column(db.String(150), nullable=False)
+    password = db.Column(db.String(255), nullable=False)
     phone = db.Column(db.String(20), nullable=True)
     address = db.Column(db.Text, nullable=True)
     role = db.Column(db.String(20), nullable=False)  # 'customer' or 'provider'
@@ -88,6 +144,10 @@ class Service(db.Model):
     favorites = db.relationship('Favorite', backref='service', lazy=True, cascade='all, delete-orphan')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+    @property
+    def packages_data(self):
+        return [p.to_dict() for p in self.packages]
+
 class ServicePackage(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     service_id = db.Column(db.Integer, db.ForeignKey('service.id'), nullable=False)
@@ -97,6 +157,16 @@ class ServicePackage(db.Model):
     duration_days = db.Column(db.Integer, default=1)  # Expected completion time
     features = db.Column(db.Text)  # Comma-separated features
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'tier_name': self.tier_name,
+            'description': self.description,
+            'price': self.price,
+            'duration_days': self.duration_days,
+            'features': self.features,
+        }
 
 class Favorite(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -120,7 +190,7 @@ class Booking(db.Model):
     provider = db.relationship('User', foreign_keys=[provider_id])
     package = db.relationship('ServicePackage', backref='bookings')
     problem_description = db.Column(db.Text)
-    problem_image = db.Column(db.String(200), nullable=True)
+    problem_image = db.Column(db.Text, nullable=True)
     customer_latitude = db.Column(db.Float, nullable=True)
     customer_longitude = db.Column(db.Float, nullable=True)
     review = db.relationship('Review', uselist=False, backref='booking')
@@ -128,7 +198,7 @@ class Portfolio(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     provider_id = db.Column(db.Integer, db.ForeignKey('user.id'))
     title = db.Column(db.String(150))
-    image_filename = db.Column(db.String(200))
+    image_filename = db.Column(db.Text)
     description = db.Column(db.Text)
 
     provider = db.relationship('User', backref='portfolio')
@@ -152,7 +222,7 @@ class Review(db.Model):
 class ProviderWork(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     provider_id = db.Column(db.Integer, db.ForeignKey('user.id'))
-    image = db.Column(db.String(200))
+    image = db.Column(db.Text)
     description = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -208,8 +278,12 @@ def signup():
         role = request.form.get('role')
 
         # Validation
-        if not username or not email or not password or not confirm_password:
+        if not username or not email or not password or not confirm_password or not role:
             flash("All fields are required!", "danger")
+            return redirect(url_for('signup'))
+
+        if role not in ('customer', 'provider'):
+            flash("Invalid role selected!", "danger")
             return redirect(url_for('signup'))
         
         if password != confirm_password:
@@ -413,9 +487,6 @@ def add_service():
 
     return render_template('add_service.html', categories=categories)
 
-def allowed_file(filename):
-    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
-
 @app.route('/upload_portfolio', methods=['GET', 'POST'])
 @login_required
 def upload_portfolio():
@@ -426,22 +497,29 @@ def upload_portfolio():
     if request.method == 'POST':
         title = request.form.get('title')
         description = request.form.get('description')
-        file = request.files['image']
+        file = request.files.get('image')
 
-        if file and allowed_file(file.filename):
-            filename = secure_filename(file.filename)
-            file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-
-            new_portfolio = Portfolio(
-                provider_id=current_user.id,
-                title=title,
-                description=description,
-                image_filename=filename
+        try:
+            stored_ref = upload_image(
+                file,
+                category='portfolio',
+                owner_id=current_user.id,
+                is_private=False,
             )
-            db.session.add(new_portfolio)
-            db.session.commit()
-            flash("Portfolio uploaded successfully!", "success")
-            return redirect(url_for('provider_dashboard'))
+        except (ValueError, RuntimeError) as exc:
+            flash(str(exc), "danger")
+            return redirect(url_for('upload_portfolio'))
+
+        new_portfolio = Portfolio(
+            provider_id=current_user.id,
+            title=title,
+            description=description,
+            image_filename=stored_ref
+        )
+        db.session.add(new_portfolio)
+        db.session.commit()
+        flash("Portfolio uploaded successfully!", "success")
+        return redirect(url_for('provider_dashboard'))
 
     return render_template('upload_portfolio.html')
 
@@ -512,9 +590,17 @@ def book_service():
         
         filename = None
         file = request.files.get('problem_image')
-        if file and allowed_file(file.filename):
-            filename = secure_filename(file.filename)
-            file.save(os.path.join('static/uploads/problems', filename))
+        if file and file.filename:
+            try:
+                filename = upload_image(
+                    file,
+                    category='problems',
+                    owner_id=current_user.id,
+                    is_private=True,
+                )
+            except (ValueError, RuntimeError) as exc:
+                flash(str(exc), "danger")
+                return redirect(url_for('book_service'))
         
         new_booking = Booking(
             user_id=current_user.id,
@@ -551,15 +637,23 @@ def upload_work():
         abort(403)
 
     if request.method == 'POST':
-        image = request.files['image']
-        description = request.form['description']
+        image = request.files.get('image')
+        description = request.form.get('description', '')
 
-        filename = secure_filename(image.filename)
-        image.save(os.path.join('static/uploads/works', filename))
+        try:
+            stored_ref = upload_image(
+                image,
+                category='works',
+                owner_id=current_user.id,
+                is_private=False,
+            )
+        except (ValueError, RuntimeError) as exc:
+            flash(str(exc), "danger")
+            return redirect(url_for('upload_work'))
 
         work = ProviderWork(
             provider_id=current_user.id,
-            image=filename,
+            image=stored_ref,
             description=description
         )
 
@@ -570,6 +664,26 @@ def upload_work():
         return redirect(url_for('provider_dashboard'))
 
     return render_template('upload_work.html')
+
+
+@app.route('/booking_image/<int:booking_id>')
+@login_required
+def booking_image(booking_id):
+    """Serve private customer problem image only to the booking customer, assigned provider, or admin."""
+    booking = Booking.query.get_or_404(booking_id)
+    if current_user.id not in (booking.user_id, booking.provider_id) and current_user.role != 'admin':
+        abort(403)
+    if not booking.problem_image:
+        abort(404)
+
+    if booking.problem_image.startswith(PRIVATE_PREFIX):
+        try:
+            signed_url = get_private_image_signed_url(booking.problem_image, expires_in=300)
+        except RuntimeError:
+            abort(503)
+        return redirect(signed_url)
+
+    return send_from_directory(os.path.join('static', 'uploads', 'problems'), booking.problem_image)
 
 def haversine(lat1, lon1, lat2, lon2):
     # Calculate distance in km
@@ -738,8 +852,17 @@ def rate_provider(booking_id):
     if booking.user_id != current_user.id:
         abort(403)
 
-    rating = int(request.form.get('rating'))
-    comment = request.form.get('comment')
+    try:
+        rating = int(request.form.get('rating', ''))
+    except (ValueError, TypeError):
+        flash("Please provide a valid rating between 1 and 5.", "danger")
+        return redirect(url_for('user_dashboard'))
+
+    if rating < 1 or rating > 5:
+        flash("Rating must be between 1 and 5.", "danger")
+        return redirect(url_for('user_dashboard'))
+
+    comment = request.form.get('comment', '').strip()
 
     review = Review(
         booking_id=booking.id,
@@ -786,9 +909,20 @@ def favorites():
     return render_template('favorites.html', services=favorite_services)
 
 # Initialize service categories
-@app.route('/init_categories')
+@app.route('/init_categories', methods=['POST'])
 def init_categories():
-    """Initialize default service categories - call this once"""
+    """Initialize default service categories - admin or ADMIN_INIT_TOKEN only."""
+    expected_token = os.getenv('ADMIN_INIT_TOKEN', '').strip()
+    provided_token = (
+        request.headers.get('X-Admin-Token')
+        or request.form.get('token')
+        or request.args.get('token', '')
+    )
+    is_admin_user = current_user.is_authenticated and current_user.role == 'admin'
+    has_valid_token = bool(expected_token) and secrets.compare_digest(provided_token, expected_token)
+    if not (is_admin_user or has_valid_token):
+        abort(403)
+
     if ServiceCategory.query.first():
         return "Categories already initialized"
     
@@ -815,10 +949,64 @@ app.register_blueprint(analytics_bp)
 @app.route('/analytics-dashboard')
 @login_required
 def analytics_dashboard():
-    """Display analytics dashboard (admin only)"""
-    # You can add admin check here if needed
+    """Display analytics dashboard (providers and admins only)."""
+    if current_user.role not in ('admin', 'provider'):
+        flash("Access denied! Analytics is only available to service providers and admins.", "danger")
+        return redirect(url_for('user_dashboard'))
     return render_template('analytics_dashboard.html')
+
+# Health Check Endpoint (for Render)
+@app.route('/health')
+def health_check():
+    try:
+        db.session.execute(db.text('SELECT 1'))
+        return jsonify({'status': 'healthy', 'database': 'connected'}), 200
+    except Exception:
+        return jsonify({'status': 'unhealthy', 'database': 'disconnected'}), 503
+
+# Error Handlers
+def _render_error(status_code, title, message):
+    if request.path.startswith('/api/'):
+        return jsonify({'error': title}), status_code
+    html = """
+    {% extends "base.html" %}
+    {% block title %}{{ status_code }} - {{ title }}{% endblock %}
+    {% block content %}
+    <div class="container py-5 text-center">
+      <h1 class="display-4 fw-bold">{{ status_code }}</h1>
+      <h3 class="mb-3">{{ title }}</h3>
+      <p class="text-muted mb-4">{{ message }}</p>
+      <a href="{{ url_for('home') }}" class="btn btn-primary">Return Home</a>
+    </div>
+    {% endblock %}
+    """
+    return render_template_string(html, status_code=status_code, title=title, message=message), status_code
+
+@app.errorhandler(400)
+def bad_request(error):
+    return _render_error(400, "Bad Request", "Your request could not be processed.")
+
+@app.errorhandler(403)
+def forbidden(error):
+    return _render_error(403, "Forbidden", "You do not have permission to access this resource.")
+
+@app.errorhandler(404)
+def not_found(error):
+    return _render_error(404, "Page Not Found", "The requested page was not found.")
+
+@app.errorhandler(413)
+def payload_too_large(error):
+    return _render_error(413, "File Too Large", "Uploaded file is too large. Maximum allowed size is 16 MB.")
+
+@app.errorhandler(500)
+def internal_error(error):
+    db.session.rollback()
+    return _render_error(500, "Internal Server Error", "An unexpected error occurred. Please try again later.")
 
 # Run app
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(
+        host='0.0.0.0',
+        port=int(os.getenv('PORT', 5000)),
+        debug=os.getenv('FLASK_DEBUG', 'false').strip().lower() == 'true'
+    )

@@ -235,7 +235,7 @@ class CampaignManager:
                 Booking.status == 'Completed'
             ).all()
             
-            reviewed = Review.query.filter_by(user_id=customer.id).count()
+            reviewed = Review.query.join(Booking, Review.booking_id == Booking.id).filter(Booking.user_id == customer.id).count()
             
             if len(completed) > reviewed:
                 personalization = {

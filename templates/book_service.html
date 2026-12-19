@@ -113,7 +113,7 @@
         <div class="mb-2">
           <small class="text-muted d-block mb-1"><strong>Available Packages:</strong></small>
           <div class="btn-group btn-group-sm w-100" role="group">
-            {% for pkg in service.packages|list|first(3) %}
+            {% for pkg in service.packages[:3] %}
             <input type="radio" class="btn-check" name="package_{{ service.id }}" id="pkg_{{ pkg.id }}" value="{{ pkg.id }}">
             <label class="btn btn-outline-secondary" for="pkg_{{ pkg.id }}" title="{{ pkg.tier_name }} - ₹{{ pkg.price }}">
               <small>{{ pkg.tier_name }}</small>
@@ -123,7 +123,7 @@
         </div>
         {% endif %}
         
-        <button type="button" class="btn btn-success w-100 mt-auto" data-bs-toggle="modal" data-bs-target="#bookingModal" data-service-id="{{ service.id }}" data-service-name="{{ service.name }}" data-packages="{{ service.packages|tojson }}">Book Now</button>
+        <button type="button" class="btn btn-success w-100 mt-auto" data-bs-toggle="modal" data-bs-target="#bookingModal" data-service-id="{{ service.id }}" data-service-name="{{ service.name }}" data-packages='{{ service.packages_data|tojson }}'>Book Now</button>
       </div>
     </div>
   </div>
